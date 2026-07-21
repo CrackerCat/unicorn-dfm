@@ -2,6 +2,10 @@
 
 > **DFM 坐标解密静态库** · Unicorn + Capstone · Android NDK `arm64-v8a`
 
+[![Author](https://img.shields.io/badge/Author-laolanya-blue)](https://github.com/laolanya123)
+[![TG](https://img.shields.io/badge/TG-%40qihuaiCJ-26A5E4)](https://t.me/qihuaiCJ)
+[![Repo](https://img.shields.io/badge/Repo-unicorn--dfm-success)](https://github.com/laolanya123/unicorn-dfm)
+
 ---
 
 ## 作者 / 开源群（请保留署名）
@@ -26,13 +30,41 @@
 
 ## 简介
 
-`unicorn-dfm` 将 DFM 坐标解密（原 `jni/jiemi` CoordDecrypt）抽成可独立编译、可静态链接的 NDK 库：
+`unicorn-dfm` 把 DFM（三角洲行动）SceneComponent 世界坐标解密抽成可独立编译的 NDK **静态库**：
 
-- 产出 `libcoord_decrypt.a`（并链接 Capstone / Unicorn）
-- 宿主只需实现 `CoordDriverBridge`（读内存 / 扫描区 / GameThread 环境）
-- 不绑定具体驱动或 UI，方便对接任意宿主工程
+- 用 **Capstone** 从当前进程动态区发现 ring-service 布局  
+- 用 **Unicorn** 从公开 getter **完整模拟到 RET**，按 component 算出私有 ring 并读出 XYZ  
+- 宿主只实现 `CoordDriverBridge`（读内存 / 扫描区 / GameThread TLS·APGA·TID）  
+- 不绑定具体驱动或 UI，方便接到任意工程  
 
-原全模拟工程内的 `jni/jiemi` **无需也不应被本仓库修改**；本库为独立拷贝与封装。
+**详细原理与实现**（必读）：[`docs/DECRYPT_IMPLEMENTATION.md`](docs/DECRYPT_IMPLEMENTATION.md)
+
+---
+
+## 解密在做什么（一句话）
+
+加密 Actor 不能信 `component+0x220`。本库模拟真实 getter：经 shellcode / 动态 entry / **ring-service**，在 Unicorn 里跑到 getter `RET`，用
+
+```text
+finalX0 = ring + ringOffset + stride * slot
+XYZ     = *(finalX0 + 0x10)
+```
+
+拿到**属于当前 component** 的明文坐标。
+
+```text
+Tick(libUE4)
+   │
+   ▼
+发现 ring-service (Capstone)     6× worker 队列
+   │                                    │
+   └──────────► Unicorn 跑 getter ──────┤
+                  SVC Hook → ringCalc   │
+                  hashEnd → ring        │
+                  RET → 验收 XYZ        │
+                                        ▼
+                                 TryRead(component) → x,y,z
+```
 
 ---
 
@@ -41,13 +73,13 @@
 | 能力 | API / 说明 |
 |------|------------|
 | 每帧驱动 | `CoordDecrypt::Tick(enabled, libUE4Base)` |
-| 读坐标 | `TryRead` / `TryReadSmoothed` |
+| 读坐标 | `TryRead` / `TryReadSmoothed`（当前行为相同，无插值） |
 | 重置 / 关闭 | `Reset` / `Shutdown` |
-| Shellcode Dump | `DumpShellcode(libUE4Base)` |
-| 环服务发现 | Capstone 反汇编分析 getter → ring layout |
-| Unicorn 执行 | 模拟执行解密路径，产出明文坐标 |
-| PAC / QARMA | 内置 `qarma_pac` 辅助 |
-| 宿主桥接 | `CoordDriverBridge::{Read, GetScanRegions, GetGameThreadEnvironment, GetFileDescriptorSize}` |
+| Shellcode Dump | `DumpShellcode(libUE4Base)`（getter 起始页，诊断用） |
+| 环服务发现 | Capstone：SVC / hashEnd / ringCalc / offset / stride / guards |
+| Unicorn 执行 | 完整 getter→RET；PACGA + 可选 syscall 合约 + ring 归属证明 |
+| QARMA5 PAC | `qarma_pac`（APGA hi/lo） |
+| 宿主桥接 | `Read` / `GetScanRegions` / `GetGameThreadEnvironment` / `GetFileDescriptorSize` |
 
 ---
 
@@ -55,25 +87,22 @@
 
 ```
 unicorn-dfm/
-├── README.md                          # 本说明（含作者 / 开源群署名）
-├── AUTHORS                            # 作者与开源群（醒目备案）
-├── NOTICE                             # 分发须知
+├── README.md
+├── AUTHORS / NOTICE
+├── docs/
+│   └── DECRYPT_IMPLEMENTATION.md   # 解密详细实现（架构 / 发现 / 模拟 / 验收）
 ├── jni/
-│   ├── Android.mk                     # 静态库构建
-│   ├── Application.mk                 # arm64-v8a / c++_static
-│   ├── include/                       # 【对外】头文件
-│   │   ├── jiemi/coord_decrypt.h      # 解密 API
-│   │   ├── jiemi/coord_driver_bridge.h
-│   │   ├── coord_decrypt.h            # 扁平别名
-│   │   ├── coord_driver_bridge.h
-│   │   └── disassembler.h
-│   ├── src/jiemi/                     # 解密实现
+│   ├── Android.mk / Application.mk
+│   ├── include/                    # 对外头文件
+│   │   └── jiemi/coord_decrypt.h
+│   │   └── jiemi/coord_driver_bridge.h
+│   ├── src/jiemi/                  # 解密实现
 │   └── third_party/
-│       ├── capstone/                  # AArch64 Capstone 源码
-│       └── unicorn/                   # 头文件 + libunicorn.a
+│       ├── capstone/
+│       └── unicorn/                # 头文件 + libunicorn.a (arm64-v8a)
 └── example/
-    ├── coord_driver_bridge_stub.cpp   # 桥接实现模板
-    └── host_Android.mk.snippet        # 宿主对接片段
+    ├── coord_driver_bridge_stub.cpp
+    └── host_Android.mk.snippet
 ```
 
 ---
@@ -82,106 +111,83 @@ unicorn-dfm/
 
 ### 环境
 
-- Android NDK（已验证 `r29`）
-- 目标 ABI：`arm64-v8a`
-- STL：`c++_static`，C++20
+- Android NDK（已用 `r29` 验证）
+- ABI：`arm64-v8a` · STL：`c++_static` · C++20
 
 ### 编译
-
-在仓库根目录：
 
 ```bash
 ndk-build -j8
 ```
 
-Windows：
-
-```bat
-ndk-build.cmd -j8
-```
-
-产物：
-
-| 文件 | 路径 |
+| 产物 | 路径 |
 |------|------|
 | 主库 | `obj/local/arm64-v8a/libcoord_decrypt.a` |
 | Capstone | `obj/local/arm64-v8a/libcoord_capstone.a` |
-| Unicorn | 预编译随仓库：`jni/third_party/unicorn/lib/arm64-v8a/libunicorn.a` |
+| Unicorn | `jni/third_party/unicorn/lib/arm64-v8a/libunicorn.a` |
 
 ---
 
-## 对接指南
-
-### 1. 包含头文件
+## 对接（最短路径）
 
 ```cpp
 #include "jiemi/coord_decrypt.h"
 #include "jiemi/coord_driver_bridge.h"
-```
 
-将 `jni/include` 加入 `LOCAL_C_INCLUDES`。
+// 1) 实现 CoordDriverBridge::*（见 example/coord_driver_bridge_stub.cpp）
+// 2) 链接 libcoord_decrypt.a（会拉上 capstone + unicorn）
 
-### 2. 实现 CoordDriverBridge（宿主侧，必须）
-
-本库**不内置**驱动读内存。宿主必须实现：
-
-```cpp
-namespace CoordDriverBridge {
-  bool Read(uint64_t address, void *buffer, size_t size);
-  std::vector<std::pair<uintptr_t, uintptr_t>> GetScanRegions();
-  bool GetGameThreadEnvironment(Environment &environment);
-  bool GetFileDescriptorSize(int processId, uint64_t fd, uint64_t &size);
+CoordDecrypt::Tick(true, libUE4Base);
+CoordDecrypt::Coordinate c{};
+if (CoordDecrypt::TryRead(sceneComponent, c)) {
+    // c.x, c.y, c.z  —— 仅使用已验收结果；失败勿回退读 +0x220
 }
-```
-
-`Environment` 字段：`processId` / `tls` / `pacgaLo` / `pacgaHi` / `tid`。
-
-模板见 [`example/coord_driver_bridge_stub.cpp`](example/coord_driver_bridge_stub.cpp)。
-
-### 3. 调用解密 API
-
-```cpp
-// 每帧
-CoordDecrypt::Tick(/*enabled=*/true, libUE4Base);
-
-CoordDecrypt::Coordinate coord{};
-if (CoordDecrypt::TryReadSmoothed(sceneComponent, coord) ||
-    CoordDecrypt::TryRead(sceneComponent, coord)) {
-    // coord.x / coord.y / coord.z
-}
-
-// 退出时
 CoordDecrypt::Shutdown();
 ```
 
-### 4. 链接静态库
-
-**方式 A：源码子工程**
-
 ```make
-COORD_DECRYPT_ROOT := /path/to/unicorn-dfm
-include $(COORD_DECRYPT_ROOT)/jni/Android.mk
-
-# 你的可执行文件 / so
-LOCAL_C_INCLUDES      += $(COORD_DECRYPT_ROOT)/jni/include
+UNICORN_DFM_ROOT := /path/to/unicorn-dfm
+include $(UNICORN_DFM_ROOT)/jni/Android.mk
+LOCAL_C_INCLUDES      += $(UNICORN_DFM_ROOT)/jni/include
 LOCAL_STATIC_LIBRARIES += coord_decrypt
 LOCAL_SRC_FILES       += your_coord_driver_bridge.cpp
 ```
 
-**方式 B：预编译 .a**
+更多链接方式见 [`example/host_Android.mk.snippet`](example/host_Android.mk.snippet)。
 
-先对本仓库 `ndk-build`，再把 `libcoord_decrypt.a` / `libcoord_capstone.a` / `libunicorn.a` 以 `PREBUILT_STATIC_LIBRARY` 引入。片段见 [`example/host_Android.mk.snippet`](example/host_Android.mk.snippet)。
+### 宿主必须提供的环境
+
+| 字段 | 用途 |
+|------|------|
+| `tls` (`TPIDR_EL0`) | 模拟线程局部 |
+| `pacgaLo` / `pacgaHi` | QARMA5 / PACGA |
+| `tid` | `gettid` 必须匹配 GameThread |
+| 扫描区 | 定位动态 entry 匿名映射 |
+| fd size | `lseek` 合约用 `pidfd_getfd + fstat` 现读 |
+
+---
+
+## 实现摘要（详情见 docs）
+
+1. **发现**：`getter+0xC` → shellcode，`shellcode+0xA0` → entry；Capstone 从 entry 解析唯一 SVC、hashEnd、ringCalc、stride。  
+2. **执行**：Unicorn 设 TLS/计数器/PAC；SVC Hook 在栈上匹配 `component+0x210`，注入 ringCalc，**不改**动态代码页。  
+3. **验收**：到达 getter `RET` 且 LR 正确；`PACGA≥1`；ring-service 命中各 1 次；`finalX0` 归属当前 ring；XYZ 12 字节完整且非哨兵。  
+4. **调度**：最多 6 worker；同 component 单飞；热路径用 `ComponentPagePlan` 固定快照重放。  
+
+当前 getter RVA 基线：`0x0E738950`（**每版重验**）。完整契约、结果分类、与旧部分模拟差异见：
+
+→ [`docs/DECRYPT_IMPLEMENTATION.md`](docs/DECRYPT_IMPLEMENTATION.md)
 
 ---
 
 ## 依赖
 
-| 组件 | 来源 | 说明 |
-|------|------|------|
-| Capstone AArch64 | `third_party/capstone` | 编入 `libcoord_capstone.a` |
-| Unicorn | `third_party/unicorn` | 预编译 `libunicorn.a`（arm64-v8a） |
-| CoordDriverBridge | 宿主工程 | 读内存 / TLS / PAC 环境 |
-| C++ STL | NDK `c++_static` | C++20 |
+| 组件 | 说明 |
+|------|------|
+| Capstone AArch64 | 源码编入 `libcoord_capstone.a` |
+| Unicorn | 预编译 `libunicorn.a` |
+| CoordDriverBridge | 宿主实现 |
+| NDK `c++_static` | C++20 |
 
 ---
 
@@ -193,9 +199,9 @@ TG Group: @qihuaiCJ   (https://t.me/qihuaiCJ)
 Project : unicorn-dfm
 ```
 
-- 详细备案见 [`AUTHORS`](AUTHORS)、[`NOTICE`](NOTICE)
-- Capstone / Unicorn 遵循各自上游许可证（见 `third_party/`）
-- 业务代码请保留作者与开源群标注
+- [`AUTHORS`](AUTHORS) · [`NOTICE`](NOTICE)  
+- Capstone / Unicorn 遵循各自上游许可证（`third_party/`）  
+- 业务代码请保留作者与开源群标注  
 
 ---
 
