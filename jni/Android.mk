@@ -1,3 +1,13 @@
+# =============================================================================
+# unicorn-dfm — DFM coordinate decrypt static library (NDK arm64-v8a)
+#
+#   Author  : laolanya
+#   TG Group: @qihuaiCJ  (https://t.me/qihuaiCJ)
+#   Repo    : https://github.com/laolanya123/unicorn-dfm
+#
+# Please keep this attribution when redistributing.
+# =============================================================================
+
 LOCAL_PATH := $(call my-dir)
 
 # ---------------------------------------------------------------------------
@@ -30,6 +40,7 @@ include $(BUILD_STATIC_LIBRARY)
 # ---------------------------------------------------------------------------
 # CoordDecrypt core -> static library (libcoord_decrypt.a)
 # Host must provide CoordDriverBridge::* at link time.
+# Author: laolanya | TG: @qihuaiCJ
 # ---------------------------------------------------------------------------
 include $(CLEAR_VARS)
 LOCAL_MODULE := coord_decrypt

@@ -1,3 +1,12 @@
+/*
+ * unicorn-dfm — DFM coordinate decrypt static library
+ *
+ * Author  : laolanya
+ * TG Group: @qihuaiCJ  (https://t.me/qihuaiCJ)
+ * Repo    : https://github.com/laolanya123/unicorn-dfm
+ *
+ * Please keep this attribution when redistributing.
+ */
 #pragma once
 
 #include <cstdint>

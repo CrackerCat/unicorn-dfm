@@ -1,0 +1,17 @@
+NOTICE — unicorn-dfm
+====================
+
+Project : unicorn-dfm
+Author  : laolanya
+TG      : @qihuaiCJ  (https://t.me/qihuaiCJ)
+
+This distribution packages DFM coordinate decryption as an Android NDK
+static library (Unicorn + Capstone).
+
+Attribution (required when redistributing):
+  - Author: laolanya
+  - Open-source group: Telegram @qihuaiCJ
+
+Third-party:
+  - Capstone  — see jni/third_party/capstone/LICENSE.TXT
+  - Unicorn   — see upstream Unicorn Engine license

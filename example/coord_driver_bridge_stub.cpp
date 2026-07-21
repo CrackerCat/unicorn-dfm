@@ -1,6 +1,13 @@
-// Example CoordDriverBridge implementation.
-// Copy into your host project and wire to your memory/driver backend.
-// This file is NOT compiled into libcoord_decrypt.a.
+/*
+ * unicorn-dfm — example CoordDriverBridge stub
+ *
+ * Author  : laolanya
+ * TG Group: @qihuaiCJ  (https://t.me/qihuaiCJ)
+ * Repo    : https://github.com/laolanya123/unicorn-dfm
+ *
+ * Copy into your host project and wire to your memory/driver backend.
+ * This file is NOT compiled into libcoord_decrypt.a.
+ */
 
 #include "jiemi/coord_driver_bridge.h"
 

@@ -1,3 +1,10 @@
+/*
+ * unicorn-dfm — host bridge interface (implement in your app)
+ *
+ * Author  : laolanya
+ * TG Group: @qihuaiCJ  (https://t.me/qihuaiCJ)
+ * Repo    : https://github.com/laolanya123/unicorn-dfm
+ */
 #pragma once
 
 #include <cstddef>
