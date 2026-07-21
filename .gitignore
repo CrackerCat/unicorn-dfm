@@ -1,0 +1,14 @@
+# Build
+obj/
+libs/
+*.o
+*.o.d
+*.a.d
+.DS_Store
+.vscode/
+.idea/
+*.pyc
+__pycache__/
+
+# Keep prebuilt unicorn
+!jni/third_party/unicorn/lib/**/*.a

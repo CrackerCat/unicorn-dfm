@@ -1,0 +1,25 @@
+# Integration snippet for host Android.mk
+#
+# 1) Prefer consuming the prebuilt .a produced by this repo:
+#      ndk-build -C <this-repo>/jni
+#    Output:
+#      libs/arm64-v8a/  (empty for static) / obj/local/arm64-v8a/libcoord_decrypt.a
+#      also pulls in libcoord_capstone.a + libunicorn.a via LOCAL_STATIC_LIBRARIES
+#
+# 2) Or include this tree as a sub-module and link LOCAL_STATIC_LIBRARIES := coord_decrypt
+
+# --- Option A: prebuilt static library ---
+# include $(CLEAR_VARS)
+# LOCAL_MODULE := coord_decrypt
+# LOCAL_SRC_FILES := path/to/obj/local/arm64-v8a/libcoord_decrypt.a
+# # Also need coord_capstone + unicorn, or use a fat archive.
+# include $(PREBUILT_STATIC_LIBRARY)
+
+# --- Option B: build from this repo source ---
+# COORD_DECRYPT_ROOT := /absolute/path/to/coord-decrypt-static
+# include $(COORD_DECRYPT_ROOT)/jni/Android.mk
+
+# Then in your executable / shared library module:
+# LOCAL_C_INCLUDES += $(COORD_DECRYPT_ROOT)/jni/include
+# LOCAL_STATIC_LIBRARIES += coord_decrypt
+# LOCAL_SRC_FILES += your_coord_driver_bridge.cpp   # must implement CoordDriverBridge
